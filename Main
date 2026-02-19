@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Truck Architect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <!-- HTML2Canvas for downloading images -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <!-- Three.js Import Map -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #cbd5e1;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        /* --- Site Blueprint Styling --- */
+        .site-bg {
+            background-color: #e2e8f0;
+            background-image: 
+                radial-gradient(#94a3b8 1px, transparent 1px);
+            background-size: 20px 20px;
+            width: 1400px; 
+            height: 600px;
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+            transform-origin: center center;
+        }
+
+        /* --- Truck Body --- */
+        .truck-body {
+            position: absolute;
+            left: 200px; 
+            top: 150px;
+            border: 8px solid #1f2937;
+            border-radius: 24px 8px 8px 24px;
+            background-color: #3b82f6;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px);
+            background-size: 20px 20px;
+            z-index: 5;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            transition: width 0.5s ease;
+        }
+
+        /* --- Exterior Structures --- */
+        .truck-hitch {
+            position: absolute;
+            left: 120px;
+            top: 280px; 
+            width: 80px;
+            height: 40px;
+            background: #475569;
+            border: 2px solid #1e293b;
+            border-right: none;
+            clip-path: polygon(100% 0, 0 50%, 100% 100%);
+            z-index: 4;
+        }
+
+        .truck-bumper {
+            position: absolute;
+            top: 150px;
+            width: 60px;
+            background: repeating-linear-gradient(45deg, #9ca3af, #9ca3af 10px, #6b7280 10px, #6b7280 20px);
+            border: 4px solid #374151;
+            border-radius: 0 8px 8px 0;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: left 0.5s ease;
+        }
+        .bumper-label {
+            writing-mode: vertical-rl;
+            color: rgba(255,255,255,0.5);
+            font-weight: bold;
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+        }
+
+        /* --- Realistic Cab 2D --- */
+        .cab-area {
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 120px;
+            background: #334155;
+            border-right: 6px solid #1e293b;
+            z-index: 6;
+            overflow: hidden;
+            border-radius: 16px 0 0 16px;
+        }
+        
+        .cab-windshield {
+            position: absolute; left: 0; top: 10px; bottom: 10px; width: 40px;
+            background: linear-gradient(to right, #93c5fd, #60a5fa);
+            border-right: 2px solid #1e293b;
+            border-radius: 50% 10px 10px 50%;
+            opacity: 0.6;
+        }
+
+        .cab-dash {
+            position: absolute; left: 30px; top: 20px; bottom: 20px; width: 30px;
+            background: #111827;
+            border-radius: 4px;
+        }
+
+        .steering-wheel {
+            position: absolute; left: 35px; top: 80px; width: 24px; height: 24px;
+            border: 3px solid #000; border-radius: 50%;
+            z-index: 10;
+        }
+        .steering-wheel::after {
+            content:''; position: absolute; top: 50%; left: 0; width: 100%; height: 2px; background: #000;
+        }
+
+        .cab-seat {
+            position: absolute; width: 45px; height: 50px;
+            background: #0f172a; border-radius: 8px;
+            border: 2px solid #334155;
+        }
+        .seat-driver { left: 65px; top: 70px; }
+        .seat-passenger { left: 65px; bottom: 70px; }
+
+        /* Back Door (Visual Ref) */
+        .back-door-visual {
+            position: absolute;
+            top: 50%;
+            right: -8px; 
+            transform: translateY(-50%);
+            width: 8px;
+            height: 120px;
+            background-color: #94a3b8;
+            z-index: 6;
+        }
+
+        /* --- Equipment Styling --- */
+        .item {
+            position: absolute;
+            cursor: grab;
+            z-index: 20;
+            touch-action: none;
+            box-sizing: border-box;
+            background: linear-gradient(135deg, #f3f4f6 0%, #d1d5db 100%);
+            border: 1px solid #4b5563;
+            box-shadow: 3px 3px 6px rgba(0,0,0,0.15);
+            border-radius: 2px;
+        }
+
+        .item:active { cursor: grabbing; z-index: 100; transform: scale(1.02); }
+        .item.selected {
+            outline: 3px solid #f59e0b;
+            outline-offset: 1px;
+            z-index: 100;
+        }
+
+        .item-label-canvas {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 11px;
+            color: rgba(0,0,0,0.6);
+            font-weight: bold;
+            text-align: center;
+            width: 100%;
+            line-height: 1.1;
+            pointer-events: none;
+            text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+            padding: 2px;
+        }
+
+        /* Visuals */
+        .viz-stove { background: #e5e7eb; }
+        .viz-stove::after { content: ''; position: absolute; inset: 4px; background-image: radial-gradient(circle, #1f2937 45%, transparent 46%); background-size: 50% 50%; opacity: 0.8; }
+        .viz-grill { background: repeating-linear-gradient(90deg, #374151, #374151 2px, #9ca3af 2px, #9ca3af 8px); border: 6px solid #e5e7eb; }
+        .viz-fryer { background: #f3f4f6; display: flex; justify-content: center; align-items: center; gap: 4px; }
+        .viz-fryer::before, .viz-fryer::after { content: ''; width: 40%; height: 85%; background-color: #fef08a; border: 1px solid #ca8a04; border-radius: 2px; }
+        .viz-sink { background: #f3f4f6; display: flex; justify-content: space-evenly; align-items: center; }
+        .viz-sink span { display: block; width: 28%; height: 85%; background: linear-gradient(to bottom right, #9ca3af, #f9fafb); border: 1px solid #6b7280; border-radius: 4px; box-shadow: inset 1px 1px 4px rgba(0,0,0,0.3); }
+        .viz-table { background: #e5e5e5; }
+        .viz-pos { background: #1f2937; border: 3px solid #000; }
+        .viz-pos::after { content: 'POS'; color: white; font-size: 12px; display: flex; justify-content: center; align-items: center; height: 100%; }
+        .viz-fridge { background: #f0f9ff; border: 1px solid #3b82f6; }
+        .viz-fridge::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 6px; background: #2563eb; }
+        .viz-window { background: #fbbf24; border: 2px dashed #b45309; opacity: 0.9; }
+        .viz-window::after { content: 'WINDOW'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 9px; font-weight: bold; color: #78350f; }
+        .viz-door { background: #d1d5db; border: 2px solid #374151; }
+        .viz-door::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-left: 2px solid #000; border-top: 2px solid transparent; border-bottom: 2px solid transparent; border-radius: 0 100% 100% 0 / 50%; border-right: 2px solid rgba(0,0,0,0.1); }
+        .viz-partition { background: #1f2937; border: 1px solid #000; }
+        .viz-utility { background: repeating-linear-gradient(45deg, #ef4444, #ef4444 10px, #fca5a5 10px, #fca5a5 20px); border: 2px solid #b91c1c; }
+
+        .controls-overlay {
+            position: absolute; top: -45px; left: 50%; transform: translateX(-50%);
+            background: white; padding: 6px; border-radius: 50px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: none; gap: 8px; z-index: 200;
+        }
+        .item.selected .controls-overlay { display: flex; }
+        .palette-scroll::-webkit-scrollbar { width: 6px; }
+        .palette-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .palette-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+        /* Modal */
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
+            overflow: auto; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(2px);
+        }
+        .modal-content {
+            background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888;
+            border-radius: 12px; width: 90%; max-width: 500px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Moveable Checklist */
+        #checklist-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 250px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            z-index: 500;
+            display: none; 
+            max-height: 400px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        #checklist-header {
+            padding: 10px;
+            background: #1e293b;
+            color: white;
+            font-weight: bold;
+            font-size: 0.85rem;
+            cursor: move;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #checklist-body {
+            padding: 10px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* --- MAIN MENU STYLES --- */
+        #main-menu-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0f172a;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .main-menu-card {
+            background: white;
+            width: 600px;
+            max-width: 95%;
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            text-align: center;
+        }
+        .truck-option-btn {
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .truck-option-btn:hover { border-color: #3b82f6; background: #eff6ff; }
+        .truck-option-btn.selected { border-color: #2563eb; background: #dbeafe; ring: 2px solid #2563eb; }
+        
+        /* 3D View Container */
+        #view-3d {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: #e0f2fe; z-index: 1500; /* Sky blue bg */
+            display: none;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- 3D VIEW CONTAINER -->
+    <div id="view-3d">
+        <div class="absolute top-4 left-4 z-50 flex gap-2">
+            <button onclick="window.app.toggle3D()" class="bg-white text-gray-900 px-6 py-3 rounded-lg font-bold shadow-lg hover:bg-gray-100 transition flex items-center">
+                <i class="fa-solid fa-arrow-left mr-2"></i> Back to Blueprint
+            </button>
+            <button onclick="window.app3d.toggleWalls()" class="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:bg-blue-500 transition flex items-center">
+                <i class="fa-solid fa-layer-group mr-2"></i> Toggle Walls (X-Ray)
+            </button>
+        </div>
+        <div class="absolute bottom-4 left-4 z-50 text-slate-800 text-xs bg-white/80 p-3 rounded-lg shadow-lg pointer-events-none">
+            <p class="font-bold mb-1">3D Controls:</p>
+            <p><i class="fa-solid fa-rotate mr-1"></i> Left Click: Orbit Camera</p>
+            <p><i class="fa-solid fa-arrows-up-down-left-right mr-1"></i> Right Click: Pan Camera</p>
+            <p><i class="fa-solid fa-magnifying-glass mr-1"></i> Scroll: Zoom</p>
+        </div>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div id="main-menu-overlay">
+        <div class="main-menu-card">
+            <div class="mb-6">
+                <i class="fa-solid fa-truck-fast text-5xl text-yellow-500 mb-4"></i>
+                <h1 class="text-3xl font-bold text-gray-900">Food Truck Architect</h1>
+                <p class="text-gray-500">Design your dream mobile kitchen</p>
+            </div>
+
+            <div id="continue-section" class="hidden mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <p class="text-blue-800 font-bold mb-2">Saved Project Found:</p>
+                <div class="text-xl font-bold text-gray-800" id="saved-name">My Truck</div>
+                <div class="text-sm text-gray-600 mb-4" id="saved-info">18ft Truck</div>
+                <button onclick="window.app.loadSavedGame()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition shadow">
+                    Continue Building
+                </button>
+                <div class="mt-4 flex items-center justify-center gap-2">
+                    <div class="h-px bg-blue-200 flex-1"></div>
+                    <span class="text-xs text-blue-400 uppercase font-bold">OR START NEW</span>
+                    <div class="h-px bg-blue-200 flex-1"></div>
+                </div>
+            </div>
+
+            <div class="text-left space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Name Your Truck</label>
+                    <input type="text" id="start-truck-name" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="e.g. The Rolling Grill">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Choose Truck Size (7.5' Wide)</label>
+                    <div class="grid grid-cols-3 gap-3" id="size-options">
+                        <!-- Options injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="window.app.startNewGame()" class="w-full mt-8 bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg text-lg transition shadow-lg transform hover:-translate-y-1">
+                Start Designing
+            </button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-gray-900 text-white p-3 shadow-lg flex justify-between items-center z-20">
+        <div class="flex items-center gap-3 pl-2">
+            <div class="bg-yellow-500 text-gray-900 p-2 rounded-lg">
+                <i class="fa-solid fa-truck-monster"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold leading-none tracking-wide" id="header-truck-name">FOOD TRUCK <span class="text-yellow-400">ARCHITECT</span></h1>
+                <p class="text-[10px] text-gray-400 uppercase tracking-widest" id="header-truck-size">Site Plan Edition</p>
+            </div>
+        </div>
+        
+        <div class="flex gap-4 text-sm items-center">
+             <button onclick="window.app.openMenuModal()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg font-bold transition shadow-lg border border-indigo-400">
+                <i class="fa-solid fa-utensils"></i> Plan Menu
+            </button>
+            <button onclick="window.app.toggleChecklist()" class="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs font-bold transition">
+                <i class="fa-solid fa-list-check"></i> Checklist
+            </button>
+            <button onclick="window.app.toggle3D()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 px-3 py-2 rounded-lg font-bold transition shadow border border-purple-400">
+                <i class="fa-solid fa-cube"></i> 3D View
+            </button>
+
+            <div class="bg-gray-800 px-4 py-2 rounded border border-gray-700">
+                <span class="text-gray-500 text-[10px] block font-bold">ESTIMATED BUDGET</span>
+                <span class="text-green-400 font-mono font-bold text-lg">$<span id="total-cost">0</span></span>
+            </div>
+        </div>
+
+        <div class="flex gap-2 pr-2">
+            <button onclick="window.app.clearCanvas()" class="px-3 py-1 bg-red-900 hover:bg-red-800 text-red-100 rounded text-xs font-bold transition">
+                <i class="fa-solid fa-trash-can mr-1"></i> Start Over
+            </button>
+            <button onclick="window.app.downloadPlan()" class="px-4 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition shadow">
+                <i class="fa-solid fa-download mr-1"></i> Download JPG
+            </button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Palette -->
+        <aside class="w-72 bg-white border-r border-gray-200 flex flex-col shadow-xl z-10">
+            <div class="p-4 bg-gray-50 border-b border-gray-200">
+                <h2 class="font-bold text-gray-800 text-sm uppercase tracking-wide">Equipment Catalog</h2>
+                <p class="text-[10px] text-gray-500 mt-1">Prices reflect brand new commercial units.</p>
+            </div>
+
+            <!-- Categories -->
+            <div class="flex border-b border-gray-200 bg-gray-100">
+                <button onclick="window.app.setCategory('cooking')" id="tab-cooking" class="flex-1 py-3 text-xs font-bold text-gray-600 hover:bg-white transition">COOK</button>
+                <button onclick="window.app.setCategory('prep')" id="tab-prep" class="flex-1 py-3 text-xs font-bold text-gray-600 hover:bg-white transition">PREP</button>
+                <button onclick="window.app.setCategory('storage')" id="tab-storage" class="flex-1 py-3 text-xs font-bold text-gray-600 hover:bg-white transition">STORE</button>
+                <button onclick="window.app.setCategory('structure')" id="tab-structure" class="flex-1 py-3 text-xs font-bold text-purple-600 hover:bg-white transition">STRUCT</button>
+            </div>
+
+            <!-- List -->
+            <div id="palette-list" class="flex-1 overflow-y-auto p-3 space-y-2 palette-scroll bg-gray-50">
+                <!-- Generated by JS -->
+            </div>
+        </aside>
+
+        <!-- Workspace -->
+        <main class="flex-1 relative bg-gray-300 flex items-center justify-center overflow-auto p-4" id="main-workspace">
+            
+            <div class="fixed top-20 left-1/2 transform -translate-x-1/2 flex justify-center gap-6 pointer-events-none z-30">
+                <div class="bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-gray-600 shadow-sm border border-gray-300">
+                    <i class="fa-solid fa-arrows-left-right mr-1"></i> Drag to Move
+                </div>
+                <div class="bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-gray-600 shadow-sm border border-gray-300">
+                    <i class="fa-solid fa-rotate mr-1"></i> Click to Rotate
+                </div>
+            </div>
+
+            <!-- SITE BLUEPRINT AREA (Zoomed Out Container) -->
+            <div id="blueprint" class="site-bg" ondragover="event.preventDefault()" ondrop="window.app.handleDrop(event)">
+                
+                <!-- Exterior: Hitch (Front/Left) -->
+                <div class="truck-hitch"></div>
+
+                <!-- Truck Body (Interior) -->
+                <!-- Width will be set by JS -->
+                <div class="truck-body" id="truck-body-el">
+                    <!-- Detailed Driver Cab -->
+                    <div class="cab-area">
+                        <div class="cab-windshield"></div>
+                        <div class="cab-dash"></div>
+                        <div class="steering-wheel"></div>
+                        <div class="cab-seat seat-driver"></div>
+                        <div class="cab-seat seat-passenger"></div>
+                    </div>
+                    <!-- Back Door Visual -->
+                    <div class="back-door-visual"></div>
+                </div>
+
+                <!-- Exterior: Rear Platform (Back/Right) -->
+                <div class="truck-bumper" id="truck-bumper-el">
+                    <div class="bumper-label">REAR PLATFORM</div>
+                </div>
+
+                <!-- Items Layer (Covers entire site) -->
+                <div id="items-layer" class="absolute inset-0 z-20"></div>
+
+            </div>
+            
+            <!-- Moveable Checklist Panel -->
+            <div id="checklist-panel" style="display:none;">
+                <div id="checklist-header" onmousedown="window.app.startChecklistDrag(event)">
+                    <span><i class="fa-solid fa-clipboard-check mr-2"></i>Requirements</span>
+                    <button onclick="window.app.toggleChecklist()" class="text-xs text-gray-400 hover:text-white"><i class="fa-solid fa-times"></i></button>
+                </div>
+                <div id="checklist-body">
+                    <div id="checklist-empty" class="text-xs text-gray-500 text-center py-4">
+                        No dishes added yet.<br>Click "Plan Menu" to start.
+                    </div>
+                    <ul id="live-checklist-items" class="space-y-1 text-xs">
+                        <!-- Injected JS -->
+                    </ul>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-xl transform translate-y-24 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
+        <i class="fa-solid fa-check-circle text-green-400"></i>
+        <span>Image Downloaded!</span>
+    </div>
+
+    <!-- Menu Planner Modal -->
+    <div id="menu-modal" class="modal">
+        <div class="modal-content overflow-hidden">
+            <div class="bg-gray-900 p-4 flex justify-between items-center border-b border-gray-700">
+                <h3 class="text-white font-bold text-lg"><i class="fa-solid fa-utensils mr-2 text-yellow-400"></i>Menu Planner</h3>
+                <button onclick="window.app.closeMenuModal()" class="text-gray-400 hover:text-white"><i class="fa-solid fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 bg-white">
+                <p class="text-sm text-gray-600 mb-4">Build your menu. The app will generate a master equipment list for all your dishes.</p>
+                
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="dish-input" placeholder="e.g. Burgers, Tacos, Pizza..." class="flex-1 border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button onclick="window.app.addDish()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded font-bold transition">Add Dish</button>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded border border-gray-200 min-h-[100px]">
+                    <h4 class="font-bold text-xs text-gray-500 uppercase tracking-wide mb-2">Current Menu:</h4>
+                    <div id="menu-empty" class="text-gray-400 italic text-xs">No dishes added.</div>
+                    <ul id="menu-list" class="space-y-2 text-sm text-gray-800 hidden">
+                        <!-- Dishes go here -->
+                    </ul>
+                </div>
+                
+                <div class="mt-4 flex justify-end">
+                    <button onclick="window.app.closeMenuModal()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded font-bold transition">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CATALOG = {
+            cooking: [
+                { id: 'grill', name: 'Flat Grill (4ft)', price: 2200, width: 160, height: 100, visual: 'viz-grill', exterior: false },
+                { id: 'fryer', name: 'Deep Fryer (40lb)', price: 1200, width: 60, height: 100, visual: 'viz-fryer', exterior: false },
+                { id: 'stove', name: '4-Burner Range', price: 2500, width: 120, height: 120, visual: 'viz-stove', exterior: false },
+                { id: 'oven', name: 'Convection Oven', price: 3200, width: 120, height: 120, visual: 'viz-stove', exterior: false }, 
+                { id: 'hood', name: 'Vent Hood (6ft)', price: 4500, width: 240, height: 100, visual: 'viz-table', exterior: false } 
+            ],
+            prep: [
+                { id: 'table_sm', name: 'Prep Table (3ft)', price: 450, width: 120, height: 100, visual: 'viz-table', exterior: false },
+                { id: 'table_lg', name: 'Prep Table (5ft)', price: 650, width: 200, height: 100, visual: 'viz-table', exterior: false },
+                { id: 'sink', name: '3-Comp Sink', price: 1100, width: 200, height: 100, visual: 'viz-sink', exterior: false },
+                { id: 'hand_sink', name: 'Hand Sink', price: 300, width: 60, height: 60, visual: 'viz-sink', exterior: false },
+                { id: 'trash', name: 'Trash Bin', price: 80, width: 60, height: 60, visual: 'viz-generic', exterior: false }
+            ],
+            storage: [
+                { id: 'fridge', name: 'Upright Fridge', price: 3500, width: 100, height: 100, visual: 'viz-fridge', exterior: false },
+                { id: 'freezer', name: 'Chest Freezer', price: 1500, width: 160, height: 100, visual: 'viz-fridge', exterior: false },
+                { id: 'u_fridge', name: 'Low-boy Fridge', price: 2200, width: 100, height: 100, visual: 'viz-fridge', exterior: false },
+                { id: 'pos', name: 'Register/POS System', price: 1200, width: 80, height: 80, visual: 'viz-pos', exterior: false },
+                { id: 'counter', name: 'Service Counter', price: 600, width: 160, height: 80, visual: 'viz-table', exterior: false }
+            ],
+            structure: [
+                { id: 'serv_win', name: 'Serving Window (5ft)', price: 800, width: 200, height: 20, visual: 'viz-window', exterior: false },
+                { id: 'pickup_win', name: 'Pickup Window (3ft)', price: 500, width: 120, height: 20, visual: 'viz-window', exterior: false },
+                { id: 'entry_door', name: 'Entry Door (3ft)', price: 400, width: 120, height: 20, visual: 'viz-door', exterior: false },
+                { id: 'double_door', name: 'Double Doors (5ft)', price: 900, width: 200, height: 20, visual: 'viz-door', exterior: false },
+                { id: 'partition', name: 'Wall Partition (4ft)', price: 200, width: 160, height: 10, visual: 'viz-partition', exterior: false },
+                { id: 'generator', name: 'Generator (Ext)', price: 4000, width: 100, height: 80, visual: 'viz-utility', exterior: true },
+                { id: 'propane', name: 'Propane Tank', price: 150, width: 40, height: 40, visual: 'viz-utility', exterior: true }
+            ]
+        };
+
+        const PIXELS_PER_FT = 40;
+        const TRUCK_WIDTH_FT = 7.5;
+        const TRUCK_WIDTH_PX = TRUCK_WIDTH_FT * PIXELS_PER_FT; 
+
+        const TRUCK_OPTIONS = [
+            { ft: 14, price: 25000, label: "14' Step Van" },
+            { ft: 16, price: 30000, label: "16' Step Van" },
+            { ft: 18, price: 35000, label: "18' Step Van" },
+            { ft: 22, price: 42000, label: "22' Heavy Duty" },
+            { ft: 26, price: 48000, label: "26' Commercial" }
+        ];
+
+        const SITE = { w: 1400, h: 600 };
+        let TRUCK = { x: 200, y: 150, w: 720, h: 300, cabW: 120 };
+
+        window.app = {
+            placedItems: [],
+            menuDishes: [],
+            currentCategory: 'cooking',
+            selectedItemId: null,
+            dragOffset: { x: 0, y: 0 },
+            isDraggingOnCanvas: false,
+            checklistDrag: { active: false, x: 0, y: 0 },
+            
+            truckConfig: {
+                name: "My Food Truck",
+                lengthFt: 18,
+                basePrice: 35000,
+                widthPx: 300,
+                lengthPx: 720 
+            },
+            selectedOptionIndex: 2, 
+
+            init() {
+                this.renderSizeOptions();
+                this.checkForSave();
+                this.renderPalette();
+                
+                window.addEventListener('mousemove', (e) => {
+                    this.handleCanvasDrag(e);
+                    this.handleChecklistDrag(e);
+                });
+                window.addEventListener('mouseup', () => {
+                    this.endCanvasDrag();
+                    this.endChecklistDrag();
+                });
+                document.getElementById('dish-input').addEventListener('keypress', function (e) {
+                    if (e.key === 'Enter') window.app.addDish();
+                });
+                const cl = document.getElementById('checklist-panel');
+                cl.style.right = "20px"; cl.style.top = "20px";
+            },
+
+            update3D() {
+                window.dispatchEvent(new CustomEvent('render-3d', { 
+                    detail: { 
+                        items: this.placedItems,
+                        config: this.truckConfig
+                    } 
+                }));
+            },
+
+            renderSizeOptions() {
+                const container = document.getElementById('size-options');
+                container.innerHTML = '';
+                TRUCK_OPTIONS.forEach((opt, index) => {
+                    const btn = document.createElement('div');
+                    btn.className = `truck-option-btn ${index === this.selectedOptionIndex ? 'selected' : ''}`;
+                    btn.onclick = () => this.selectSize(index);
+                    btn.innerHTML = `
+                        <div class="font-bold text-gray-800">${opt.label}</div>
+                        <div class="text-xs text-green-600 font-bold">$${opt.price.toLocaleString()}</div>
+                    `;
+                    container.appendChild(btn);
+                });
+            },
+
+            selectSize(index) {
+                this.selectedOptionIndex = index;
+                this.renderSizeOptions();
+            },
+
+            checkForSave() {
+                const saved = localStorage.getItem('foodTruckDesign');
+                if(saved) {
+                    try {
+                        const data = JSON.parse(saved);
+                        if(data.truckConfig) {
+                            document.getElementById('continue-section').classList.remove('hidden');
+                            document.getElementById('saved-name').innerText = data.truckConfig.name || "My Truck";
+                            document.getElementById('saved-info').innerText = `${data.truckConfig.lengthFt}ft Model`;
+                        }
+                    } catch(e) {}
+                }
+            },
+
+            startNewGame() {
+                const nameInput = document.getElementById('start-truck-name');
+                const name = nameInput.value.trim() || "My Food Truck";
+                const opt = TRUCK_OPTIONS[this.selectedOptionIndex];
+
+                this.truckConfig = {
+                    name: name,
+                    lengthFt: opt.ft,
+                    basePrice: opt.price,
+                    widthPx: TRUCK_WIDTH_PX,
+                    lengthPx: opt.ft * PIXELS_PER_FT
+                };
+
+                this.placedItems = [];
+                this.menuDishes = [];
+                
+                this.initializeTruckDimensions();
+                document.getElementById('main-menu-overlay').style.display = 'none';
+                document.getElementById('view-3d').style.display = 'none';
+                
+                this.saveDesign();
+                this.updateBudget();
+                this.updateChecklist();
+                this.renderMenuDishes(); 
+                document.getElementById('checklist-panel').style.display = 'none';
+                
+                this.update3D();
+            },
+
+            loadSavedGame() {
+                const saved = localStorage.getItem('foodTruckDesign');
+                if(saved) {
+                    try {
+                        const data = JSON.parse(saved);
+                        this.placedItems = (data.items || []).map(item => ({
+                            ...item,
+                            id: String(item.id) // Fix for legacy numeric IDs
+                        }));
+                        this.menuDishes = data.menu || [];
+                        if(data.truckConfig) this.truckConfig = data.truckConfig;
+                        
+                        this.initializeTruckDimensions();
+                        this.renderCanvas();
+                        this.renderMenuDishes();
+                        this.updateChecklist();
+                        if(this.menuDishes.length > 0) document.getElementById('checklist-panel').style.display = 'flex';
+                        
+                        document.getElementById('main-menu-overlay').style.display = 'none';
+                        this.updateBudget();
+                        this.update3D();
+                    } catch(e) { console.error(e); }
+                }
+            },
+
+            initializeTruckDimensions() {
+                document.getElementById('header-truck-name').innerText = this.truckConfig.name.toUpperCase();
+                document.getElementById('header-truck-size').innerText = `${this.truckConfig.lengthFt}' X 7.5' CHASSIS`;
+
+                const body = document.getElementById('truck-body-el');
+                const bumper = document.getElementById('truck-bumper-el');
+                
+                body.style.width = this.truckConfig.lengthPx + 'px';
+                body.style.height = this.truckConfig.widthPx + 'px';
+                
+                bumper.style.left = (200 + this.truckConfig.lengthPx) + 'px';
+                bumper.style.height = this.truckConfig.widthPx + 'px';
+
+                TRUCK.w = this.truckConfig.lengthPx;
+                TRUCK.h = this.truckConfig.widthPx;
+            },
+
+            setCategory(cat) {
+                this.currentCategory = cat;
+                ['cooking', 'prep', 'storage', 'structure'].forEach(c => {
+                    const btn = document.getElementById(`tab-${c}`);
+                    if (c === cat) {
+                        let colorClass = c === 'structure' ? 'text-purple-600 border-purple-500 bg-purple-50' : 'text-blue-600 border-blue-500 bg-blue-50';
+                        btn.className = `flex-1 py-3 text-xs font-bold border-b-2 transition ${colorClass}`;
+                    } else {
+                        btn.className = "flex-1 py-3 text-xs font-bold text-gray-500 hover:bg-white transition";
+                    }
+                });
+                this.renderPalette();
+            },
+
+            renderPalette() {
+                const list = document.getElementById('palette-list');
+                list.innerHTML = '';
+                const items = CATALOG[this.currentCategory] || [];
+
+                items.forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = "p-2 bg-white border border-gray-200 rounded shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing flex items-center gap-3 transition-all";
+                    el.draggable = true;
+                    el.ondragstart = (e) => {
+                        e.dataTransfer.setData('text/plain', JSON.stringify(item));
+                    };
+
+                    let miniViz = '';
+                    if(item.visual === 'viz-stove') miniViz = '<div class="w-8 h-8 bg-gray-300 rounded border border-gray-400 grid grid-cols-2 gap-1 p-1"><div class="rounded-full bg-gray-600"></div><div class="rounded-full bg-gray-600"></div><div class="rounded-full bg-gray-600"></div><div class="rounded-full bg-gray-600"></div></div>';
+                    else if(item.visual === 'viz-grill') miniViz = '<div class="w-8 h-8 bg-gray-700 rounded border border-gray-600 flex flex-col justify-evenly"><div class="h-px bg-gray-400"></div><div class="h-px bg-gray-400"></div><div class="h-px bg-gray-400"></div></div>';
+                    else if(item.visual === 'viz-sink') miniViz = '<div class="w-8 h-8 bg-gray-200 rounded border border-gray-400 flex justify-center items-center gap-1"><div class="w-2 h-5 bg-gray-300 border border-gray-400"></div><div class="w-2 h-5 bg-gray-300 border border-gray-400"></div></div>';
+                    else if(item.visual === 'viz-fridge') miniViz = '<div class="w-8 h-8 bg-blue-50 rounded border border-blue-300 relative"><div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div></div>';
+                    else if(item.visual === 'viz-window') miniViz = '<div class="w-8 h-2 bg-yellow-200 border border-yellow-600 border-dashed"></div>';
+                    else if(item.visual === 'viz-door') miniViz = '<div class="w-8 h-2 bg-gray-300 border border-gray-500"></div>';
+                    else if(item.visual === 'viz-utility') miniViz = '<div class="w-8 h-8 bg-red-100 border border-red-400"></div>';
+                    else miniViz = '<div class="w-8 h-8 bg-gray-200 rounded border border-gray-300"></div>';
+
+                    el.innerHTML = `
+                        ${miniViz}
+                        <div>
+                            <div class="font-bold text-xs text-gray-800">${item.name}</div>
+                            <div class="text-[10px] text-green-600 font-mono">$${item.price.toLocaleString()}</div>
+                        </div>
+                    `;
+                    list.appendChild(el);
+                });
+            },
+
+            handleDrop(e) {
+                e.preventDefault();
+                const data = e.dataTransfer.getData('text/plain');
+                if (!data) return;
+                const itemData = JSON.parse(data);
+                const rect = document.getElementById('blueprint').getBoundingClientRect();
+                const scale = 0.9; 
+                const x = (e.clientX - rect.left) / scale - (itemData.width / 2);
+                const y = (e.clientY - rect.top) / scale - (itemData.height / 2);
+                this.addItem(itemData, x, y);
+            },
+
+            addItem(template, x, y) {
+                const constrained = this.constrainItem({ ...template, x, y, rotation: 0 });
+                const newItem = {
+                    ...template,
+                    id: (Date.now() + Math.random()).toString(), 
+                    x: constrained.x,
+                    y: constrained.y,
+                    rotation: 0
+                };
+                this.placedItems.push(newItem);
+                this.selectedItemId = newItem.id;
+                this.renderCanvas();
+                this.updateBudget();
+                this.updateChecklist(); 
+                this.update3D();
+            },
+
+            renderCanvas() {
+                const container = document.getElementById('items-layer');
+                container.innerHTML = '';
+                this.placedItems.forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = `item ${item.visual} ${this.selectedItemId === item.id ? 'selected' : ''}`;
+                    el.style.width = `${item.width}px`;
+                    el.style.height = `${item.height}px`;
+                    el.style.left = `${item.x}px`;
+                    el.style.top = `${item.y}px`;
+                    el.style.transform = `rotate(${item.rotation}deg)`;
+                    
+                    el.onmousedown = (e) => this.startCanvasDrag(e, item.id);
+                    el.ondragstart = (e) => e.preventDefault();
+
+                    let innerContent = '';
+                    if(item.visual === 'viz-sink') {
+                        if(item.width > 60) innerContent = '<span></span><span></span><span></span>'; 
+                        else innerContent = '<span></span>';
+                    }
+                    let label = item.name;
+                    if(item.visual === 'viz-window' || item.visual === 'viz-door') label = ''; 
+                    el.innerHTML = `
+                        <div class="controls-overlay">
+                            <button onclick="window.app.rotateItem('${item.id}')" class="w-8 h-8 bg-white border border-gray-200 text-gray-600 rounded-full flex items-center justify-center hover:bg-blue-50 shadow-sm" title="Rotate"><i class="fa-solid fa-rotate-right"></i></button>
+                            <button onclick="window.app.deleteItem('${item.id}')" class="w-8 h-8 bg-white border border-gray-200 text-red-500 rounded-full flex items-center justify-center hover:bg-red-50 shadow-sm" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                        ${innerContent}
+                        ${label ? `<div class="item-label-canvas">${label}</div>` : ''}
+                    `;
+                    container.appendChild(el);
+                });
+            },
+
+            startCanvasDrag(e, id) {
+                if (e.target.closest('button')) return;
+                e.stopPropagation();
+                this.selectedItemId = id;
+                this.isDraggingOnCanvas = true;
+                const item = this.placedItems.find(i => i.id === id);
+                const blueprintRect = document.getElementById('blueprint').getBoundingClientRect();
+                const scale = 0.9;
+                const mouseXInBlueprint = (e.clientX - blueprintRect.left) / scale;
+                const mouseYInBlueprint = (e.clientY - blueprintRect.top) / scale;
+                this.dragOffset.x = mouseXInBlueprint - item.x;
+                this.dragOffset.y = mouseYInBlueprint - item.y;
+                this.renderCanvas();
+            },
+
+            handleCanvasDrag(e) {
+                if (!this.isDraggingOnCanvas || !this.selectedItemId) return;
+                const blueprintRect = document.getElementById('blueprint').getBoundingClientRect();
+                const item = this.placedItems.find(i => i.id === this.selectedItemId);
+                const scale = 0.9;
+                const mouseXInBlueprint = (e.clientX - blueprintRect.left) / scale;
+                const mouseYInBlueprint = (e.clientY - blueprintRect.top) / scale;
+                let nextX = mouseXInBlueprint - this.dragOffset.x;
+                let nextY = mouseYInBlueprint - this.dragOffset.y;
+                const constrained = this.constrainItem({ ...item, x: nextX, y: nextY });
+                item.x = constrained.x;
+                item.y = constrained.y;
+                const el = document.querySelector(`.item.selected`);
+                if(el) {
+                    el.style.left = `${item.x}px`;
+                    el.style.top = `${item.y}px`;
+                }
+            },
+
+            constrainItem(item) {
+                let x = item.x;
+                let y = item.y;
+                if (item.exterior) {
+                    if (x < 0) x = 0;
+                    if (x + item.width > SITE.w) x = SITE.w - item.width;
+                    if (y < 0) y = 0;
+                    if (y + item.height > SITE.h) y = SITE.h - item.height;
+                } else {
+                    const minX = TRUCK.x + TRUCK.cabW;
+                    const maxX = TRUCK.x + TRUCK.w - item.width;
+                    const minY = TRUCK.y;
+                    const maxY = TRUCK.y + TRUCK.h - item.height;
+                    if (x < minX) x = minX;
+                    if (x > maxX) x = maxX;
+                    if (y < minY) y = minY;
+                    if (y > maxY) y = maxY;
+                }
+                return { x, y };
+            },
+
+            endCanvasDrag() {
+                if(this.isDraggingOnCanvas) {
+                    this.isDraggingOnCanvas = false;
+                    this.renderCanvas();
+                    this.saveDesign();
+                    this.updateChecklist(); 
+                    this.update3D();
+                }
+            },
+
+            rotateItem(id) {
+                const item = this.placedItems.find(i => i.id === id);
+                if (item) {
+                    item.rotation = (item.rotation + 90) % 360;
+                    this.renderCanvas();
+                    this.saveDesign();
+                    this.update3D();
+                }
+            },
+
+            deleteItem(id) {
+                this.placedItems = this.placedItems.filter(i => i.id !== id);
+                this.selectedItemId = null;
+                this.renderCanvas();
+                this.updateBudget();
+                this.updateChecklist();
+                this.saveDesign();
+                this.update3D();
+            },
+
+            clearCanvas() {
+                if(confirm("Start Over? This will delete your current design and return to the main menu.")) {
+                    // Reset Data
+                    this.placedItems = [];
+                    this.menuDishes = [];
+                    this.selectedItemId = null;
+                    
+                    // Reset truck config to default (18ft) for safety before menu choice
+                    this.truckConfig = {
+                        name: "My Food Truck",
+                        lengthFt: 18,
+                        basePrice: 35000,
+                        widthPx: 300,
+                        lengthPx: 720
+                    }; 
+
+                    // Clear Storage
+                    localStorage.removeItem('foodTruckDesign');
+
+                    // Reset UI components
+                    this.renderCanvas();
+                    this.updateBudget();
+                    this.updateChecklist();
+                    this.renderMenuDishes();
+                    document.getElementById('checklist-panel').style.display = 'none';
+
+                    // Reset Main Menu Inputs
+                    document.getElementById('start-truck-name').value = '';
+                    this.selectSize(2); 
+                    document.getElementById('continue-section').classList.add('hidden'); 
+                    
+                    // Initialize dimensions to default so background doesn't look weird
+                    this.initializeTruckDimensions();
+
+                    // FORCE HIDE 3D VIEW & SHOW MENU
+                    document.getElementById('view-3d').style.display = 'none';
+                    document.getElementById('main-menu-overlay').style.display = 'flex';
+                    
+                    // Reset 3D Scene
+                    this.update3D();
+                }
+            },
+
+            updateBudget() {
+                const equipmentCost = this.placedItems.reduce((sum, item) => sum + item.price, 0);
+                const total = equipmentCost + this.truckConfig.basePrice;
+                document.getElementById('total-cost').innerText = total.toLocaleString();
+            },
+
+            saveDesign() {
+                localStorage.setItem('foodTruckDesign', JSON.stringify({
+                    items: this.placedItems,
+                    menu: this.menuDishes,
+                    truckConfig: this.truckConfig
+                }));
+            },
+
+            downloadPlan() {
+                this.selectedItemId = null;
+                this.renderCanvas();
+
+                const blueprint = document.getElementById('blueprint');
+                const budget = document.getElementById('total-cost').innerText;
+
+                const watermark = document.createElement('div');
+                watermark.style.position = 'absolute';
+                watermark.style.bottom = '20px';
+                watermark.style.right = '20px';
+                watermark.style.backgroundColor = 'white';
+                watermark.style.padding = '10px 20px';
+                watermark.style.border = '2px solid #1f2937';
+                watermark.style.borderRadius = '8px';
+                watermark.style.fontFamily = 'monospace';
+                watermark.style.zIndex = '1000';
+                watermark.style.textAlign = 'right';
+                watermark.innerHTML = `
+                    <div style="color: #64748b; font-size: 12px; font-weight: bold;">${this.truckConfig.name.toUpperCase()}</div>
+                    <div style="color: #64748b; font-size: 12px;">${this.truckConfig.lengthFt}' MODEL (${this.truckConfig.basePrice.toLocaleString()})</div>
+                    <div style="color: #16a34a; font-size: 24px; font-weight: bold;">TOTAL: $${budget}</div>
+                `;
+                blueprint.appendChild(watermark);
+
+                const originalTransform = blueprint.style.transform;
+                blueprint.style.transform = 'none'; 
+                
+                html2canvas(blueprint, {
+                    scale: 2, 
+                    backgroundColor: '#e2e8f0', 
+                    useCORS: true,
+                    logging: false,
+                    width: 1400, 
+                    height: 600
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `${this.truckConfig.name.replace(/\s+/g, '_')}_Plan.jpg`;
+                    link.href = canvas.toDataURL('image/jpeg', 0.9);
+                    link.click();
+                    
+                    blueprint.removeChild(watermark);
+                    blueprint.style.transform = originalTransform;
+                    
+                    const t = document.getElementById('toast');
+                    t.innerText = "Plan Downloaded!";
+                    t.classList.remove('translate-y-24', 'opacity-0');
+                    setTimeout(() => {
+                        t.classList.add('translate-y-24', 'opacity-0');
+                    }, 2000);
+                }).catch(err => {
+                    console.error(err);
+                    alert("Error generating image.");
+                    blueprint.removeChild(watermark);
+                    blueprint.style.transform = originalTransform;
+                });
+            },
+
+            openMenuModal() {
+                document.getElementById('menu-modal').style.display = 'block';
+                document.getElementById('dish-input').focus();
+            },
+
+            closeMenuModal() {
+                document.getElementById('menu-modal').style.display = 'none';
+                if(this.menuDishes.length > 0) {
+                    document.getElementById('checklist-panel').style.display = 'flex';
+                }
+            },
+
+            addDish() {
+                const input = document.getElementById('dish-input');
+                const dish = input.value.trim();
+                if(!dish) return;
+                
+                if(!this.menuDishes.includes(dish)) {
+                    this.menuDishes.push(dish);
+                    this.renderMenuDishes();
+                    this.updateChecklist();
+                    this.saveDesign();
+                }
+                input.value = '';
+                input.focus();
+            },
+
+            removeDish(dish) {
+                this.menuDishes = this.menuDishes.filter(d => d !== dish);
+                this.renderMenuDishes();
+                this.updateChecklist();
+                this.saveDesign();
+            },
+
+            renderMenuDishes() {
+                const list = document.getElementById('menu-list');
+                const empty = document.getElementById('menu-empty');
+                
+                list.innerHTML = ''; 
+
+                if(this.menuDishes.length === 0) {
+                    empty.style.display = 'block';
+                    list.style.display = 'none';
+                    return;
+                }
+                
+                empty.style.display = 'none';
+                list.style.display = 'block';
+                
+                this.menuDishes.forEach(dish => {
+                    const li = document.createElement('li');
+                    li.className = "flex justify-between items-center bg-gray-100 p-2 rounded";
+                    li.innerHTML = `
+                        <span class="font-medium">${dish}</span>
+                        <button onclick="window.app.removeDish('${dish}')" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                    `;
+                    list.appendChild(li);
+                });
+            },
+
+            getRequirements() {
+                let required = ['sink', 'hand_sink', 'fridge', 'hood', 'pos', 'trash', 'serv_win', 'entry_door', 'generator', 'propane'];
+                
+                this.menuDishes.forEach(dishStr => {
+                    const dish = dishStr.toLowerCase();
+                    if(dish.includes('fry') || dish.includes('fries') || dish.includes('wing') || dish.includes('donut') || dish.includes('chicken') || dish.includes('tender')) {
+                        required.push('fryer', 'freezer', 'table_lg');
+                    }
+                    if(dish.includes('burger') || dish.includes('steak') || dish.includes('taco') || dish.includes('quesadilla') || dish.includes('grill') || dish.includes('breakfast')) {
+                        required.push('grill', 'table_lg');
+                    }
+                    if(dish.includes('pizza') || dish.includes('bake') || dish.includes('cookie') || dish.includes('bread')) {
+                        required.push('oven', 'table_lg');
+                    }
+                    if(dish.includes('soup') || dish.includes('pasta') || dish.includes('boil') || dish.includes('stew') || dish.includes('rice')) {
+                        required.push('stove', 'table_sm');
+                    }
+                    if(dish.includes('sandwich') || dish.includes('salad') || dish.includes('cold') || dish.includes('sub') || dish.includes('wrap')) {
+                        required.push('u_fridge', 'table_lg');
+                    }
+                });
+
+                return [...new Set(required)];
+            },
+
+            updateChecklist() {
+                const list = document.getElementById('live-checklist-items');
+                const emptyMsg = document.getElementById('checklist-empty');
+                
+                if(this.menuDishes.length === 0) {
+                    list.innerHTML = '';
+                    emptyMsg.style.display = 'block';
+                    return;
+                }
+                
+                emptyMsg.style.display = 'none';
+                list.innerHTML = '';
+                
+                const reqs = this.getRequirements();
+                
+                reqs.forEach(reqId => {
+                    let itemName = reqId;
+                    for(let cat in CATALOG) {
+                        const found = CATALOG[cat].find(i => i.id === reqId);
+                        if(found) itemName = found.name;
+                    }
+                    if(itemName.includes('(')) itemName = itemName.split('(')[0].trim();
+
+                    const isPlaced = this.placedItems.some(i => i.id.toString().startsWith(reqId) || i.name.includes(itemName));
+                    
+                    const li = document.createElement('li');
+                    li.className = "flex items-center justify-between p-1 rounded " + (isPlaced ? "text-green-700" : "text-red-600");
+                    
+                    li.innerHTML = `
+                        <span>${itemName}</span>
+                        ${isPlaced ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-regular fa-square"></i>'}
+                    `;
+                    list.appendChild(li);
+                });
+            },
+
+            toggleChecklist() {
+                const panel = document.getElementById('checklist-panel');
+                if(panel.style.display === 'none') {
+                    panel.style.display = 'flex';
+                } else {
+                    panel.style.display = 'none';
+                }
+            },
+
+            startChecklistDrag(e) {
+                e.preventDefault();
+                this.checklistDrag.active = true;
+                const panel = document.getElementById('checklist-panel');
+                const rect = panel.getBoundingClientRect();
+                this.checklistDrag.offsetX = e.clientX - rect.left;
+                this.checklistDrag.offsetY = e.clientY - rect.top;
+            },
+            
+            handleChecklistDrag(e) {
+                if(!this.checklistDrag.active) return;
+                const panel = document.getElementById('checklist-panel');
+                const workspace = document.getElementById('main-workspace');
+                const workRect = workspace.getBoundingClientRect();
+                
+                let newLeft = e.clientX - this.checklistDrag.offsetX;
+                let newTop = e.clientY - this.checklistDrag.offsetY;
+                
+                const relX = newLeft - workRect.left + workspace.scrollLeft;
+                const relY = newTop - workRect.top + workspace.scrollTop;
+
+                panel.style.left = relX + 'px';
+                panel.style.top = relY + 'px';
+                panel.style.right = 'auto'; 
+            },
+
+            endChecklistDrag() {
+                this.checklistDrag.active = false;
+            },
+
+            toggle3D() {
+                const view = document.getElementById('view-3d');
+                if (view.style.display === 'none' || view.style.display === '') {
+                    view.style.display = 'block';
+                    window.dispatchEvent(new CustomEvent('render-3d', { 
+                        detail: { 
+                            items: this.placedItems,
+                            config: this.truckConfig
+                        } 
+                    }));
+                } else {
+                    view.style.display = 'none';
+                }
+            }
+        };
+
+        window.app = app; 
+        app.init();
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        let scene, camera, renderer, controls;
+        let animationId;
+        
+        let walls = { back: null, side1: null, side2: null, roof: null };
+        let truckWidth = 0;
+        let truckLength = 0;
+        let wallMeshes = []; 
+        let wallsVisible = true; 
+
+        window.app3d = {
+            toggleWalls: function() {
+                wallsVisible = !wallsVisible;
+                wallMeshes.forEach(mesh => {
+                    if(mesh) {
+                        applyWallState(mesh);
+                    }
+                });
+            }
+        };
+
+        function applyWallState(mesh) {
+            if(wallsVisible) {
+                mesh.material.opacity = 1.0;
+                mesh.material.transparent = false;
+                mesh.visible = true;
+            } else {
+                mesh.material.opacity = 0.15;
+                mesh.material.transparent = true;
+            }
+            mesh.material.needsUpdate = true;
+        }
+
+        function init3D() {
+            const container = document.getElementById('view-3d');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xdbeafe); 
+            scene.fog = new THREE.Fog(0xdbeafe, 40, 100);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(20, 20, 20); 
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+            // Lights
+            const ambiLight = new THREE.AmbientLight(0xffffff, 0.7);
+            ambiLight.name = 'ambientLight';
+            scene.add(ambiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.name = 'dirLight';
+            dirLight.position.set(15, 25, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+
+            // Ground
+            const groundGeo = new THREE.PlaneGeometry(200, 200);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            ground.name = 'ground';
+            scene.add(ground);
+
+            animate();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- Model Builders ---
+        const MAT_CHROME = new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.7, roughness: 0.2 });
+        const MAT_BLACK = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+        const MAT_GLASS_OPAQUE = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.8, roughness: 0.1 });
+        const MAT_TRUCK_BODY = new THREE.MeshStandardMaterial({ color: 0xffffff }); 
+        const MAT_BLUE_FLOOR = new THREE.MeshStandardMaterial({ color: 0x3b82f6 });
+        const MAT_METAL_DARK = new THREE.MeshStandardMaterial({ color: 0x475569 });
+
+        function buildScene(items, config) {
+            // Better cleanup
+            const objectsToRemove = [];
+            scene.children.forEach(child => {
+                if (child.name !== 'ground' && !child.isLight && !child.isCamera && child.name !== 'ambientLight' && child.name !== 'dirLight') {
+                    objectsToRemove.push(child);
+                }
+            });
+            objectsToRemove.forEach(obj => {
+                scene.remove(obj);
+            });
+            
+            wallMeshes = [];
+            // Preserve current toggle state!
+            // wallsVisible is global in module scope, so it persists between renders.
+
+            const pxTo3D = (px) => px / 40;
+            truckLength = pxTo3D(config.lengthPx);
+            truckWidth = pxTo3D(config.widthPx);
+            const cabLen = pxTo3D(120);
+
+            // --- 1. TRUCK BUILD ---
+            const truckGroup = new THREE.Group();
+
+            // Chassis & Wheels
+            const chassisGeo = new THREE.BoxGeometry(truckLength + cabLen, 0.5, truckWidth * 0.8);
+            const chassis = new THREE.Mesh(chassisGeo, MAT_BLACK);
+            chassis.position.set(-cabLen/2, 1, 0);
+            truckGroup.add(chassis);
+
+            const wheelGeo = new THREE.CylinderGeometry(1.2, 1.2, 0.8, 32);
+            wheelGeo.rotateX(Math.PI / 2);
+            const wheelPositions = [
+                { x: truckLength/2 - 2, z: truckWidth/2 },
+                { x: truckLength/2 - 2, z: -truckWidth/2 },
+                { x: -truckLength/2 - 2, z: truckWidth/2 },
+                { x: -truckLength/2 - 2, z: -truckWidth/2 }
+            ];
+            wheelPositions.forEach(pos => {
+                const w = new THREE.Mesh(wheelGeo, MAT_BLACK);
+                w.position.set(pos.x, 1.2, pos.z);
+                truckGroup.add(w);
+            });
+
+            const floorGeo = new THREE.BoxGeometry(truckLength, 0.2, truckWidth);
+            const floor = new THREE.Mesh(floorGeo, MAT_BLUE_FLOOR);
+            floor.position.set(0, 2.5, 0);
+            truckGroup.add(floor);
+
+            // Walls (Apply state immediately)
+            const wallH = 7;
+            const wallThick = 0.2;
+            
+            // Back Wall (+X)
+            const backWallGeo = new THREE.BoxGeometry(wallThick, wallH, truckWidth);
+            walls.back = new THREE.Mesh(backWallGeo, MAT_TRUCK_BODY.clone()); 
+            walls.back.position.set(truckLength/2, 2.5 + wallH/2, 0);
+            applyWallState(walls.back);
+            truckGroup.add(walls.back);
+            wallMeshes.push(walls.back);
+            
+            // REAR ROLL-UP DOOR (Darker grey, positioned further out)
+            const rollDoorGeo = new THREE.BoxGeometry(0.2, 6, truckWidth * 0.7);
+            const rollDoor = new THREE.Mesh(rollDoorGeo, MAT_METAL_DARK); 
+            rollDoor.position.set(truckLength/2 + 0.2, 2.5 + 3, 0); 
+            const rollLines = new THREE.Group();
+            for(let i=0; i<10; i++) {
+                const line = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, truckWidth * 0.7), MAT_BLACK);
+                line.position.set(0, -2.5 + i*0.6, 0);
+                rollLines.add(line);
+            }
+            rollDoor.add(rollLines);
+            // Apply wall state so it toggles with back wall
+            applyWallState(rollDoor);
+            truckGroup.add(rollDoor);
+            wallMeshes.push(rollDoor);
+
+            // Side Wall 1 (+Z)
+            const side1Geo = new THREE.BoxGeometry(truckLength, wallH, wallThick);
+            walls.side1 = new THREE.Mesh(side1Geo, MAT_TRUCK_BODY.clone());
+            walls.side1.position.set(0, 2.5 + wallH/2, truckWidth/2);
+            applyWallState(walls.side1);
+            truckGroup.add(walls.side1);
+            wallMeshes.push(walls.side1);
+            
+            // Side Wall 2 (-Z)
+            const side2Geo = new THREE.BoxGeometry(truckLength, wallH, wallThick);
+            walls.side2 = new THREE.Mesh(side2Geo, MAT_TRUCK_BODY.clone());
+            walls.side2.position.set(0, 2.5 + wallH/2, -truckWidth/2);
+            applyWallState(walls.side2);
+            truckGroup.add(walls.side2);
+            wallMeshes.push(walls.side2);
+
+            // Roof
+            const roofGeo = new THREE.BoxGeometry(truckLength, 0.2, truckWidth);
+            walls.roof = new THREE.Mesh(roofGeo, MAT_TRUCK_BODY.clone());
+            walls.roof.position.set(0, 2.5 + wallH, 0);
+            applyWallState(walls.roof);
+            truckGroup.add(walls.roof); 
+            wallMeshes.push(walls.roof);
+
+            // --- REALISTIC CAB ---
+            const cabGroup = new THREE.Group();
+            const cabBaseH = 6;
+            const cabBaseY = 3;
+            const cabMain = new THREE.Mesh(new THREE.BoxGeometry(cabLen, cabBaseH, truckWidth), MAT_TRUCK_BODY);
+            cabMain.position.set(0, cabBaseY, 0);
+            cabGroup.add(cabMain);
+
+            // Step Van Style Sliding Doors (Track + Slab)
+            const slideDoorW = cabLen * 0.6;
+            const slideDoorH = 5.5;
+            
+            const doorMat = new THREE.MeshStandardMaterial({color: 0xe2e8f0}); 
+            const slideDoorGeo = new THREE.BoxGeometry(slideDoorW, slideDoorH, 0.1);
+            const driverDoor = new THREE.Mesh(slideDoorGeo, doorMat);
+            driverDoor.position.set(0, 3, truckWidth/2 + 0.1); 
+            
+            const doorWinGeo = new THREE.BoxGeometry(slideDoorW * 0.7, 2, 0.15);
+            const doorWin = new THREE.Mesh(doorWinGeo, MAT_GLASS_OPAQUE);
+            doorWin.position.set(0, 1, 0);
+            driverDoor.add(doorWin);
+
+            const railGeo = new THREE.BoxGeometry(slideDoorW + 1, 0.1, 0.15);
+            const topRail = new THREE.Mesh(railGeo, MAT_BLACK);
+            topRail.position.set(0, slideDoorH/2 + 0.1, -0.05);
+            driverDoor.add(topRail);
+            const botRail = new THREE.Mesh(railGeo, MAT_BLACK);
+            botRail.position.set(0, -slideDoorH/2 - 0.1, -0.05);
+            driverDoor.add(botRail);
+
+            // Handle
+            const vHandleGeo = new THREE.BoxGeometry(0.1, 1.5, 0.2);
+            const vHandle = new THREE.Mesh(vHandleGeo, MAT_BLACK);
+            vHandle.position.set(slideDoorW/2 - 0.3, 0, 0.1);
+            driverDoor.add(vHandle);
+
+            cabGroup.add(driverDoor);
+
+            const passDoor = driverDoor.clone();
+            passDoor.position.set(0, 3, -truckWidth/2 - 0.1);
+            cabGroup.add(passDoor);
+
+            // Windshield
+            const windGeo = new THREE.PlaneGeometry(truckWidth * 0.9, 2.5);
+            const windshield = new THREE.Mesh(windGeo, MAT_GLASS_OPAQUE);
+            windshield.position.set(-cabLen/2 - 0.05, 4.5, 0); 
+            windshield.rotation.y = -Math.PI/2;
+            cabGroup.add(windshield);
+
+            const noseLen = 1;
+            const noseGeo = new THREE.BoxGeometry(noseLen, 2.5, truckWidth);
+            const nose = new THREE.Mesh(noseGeo, MAT_TRUCK_BODY);
+            nose.position.set(-cabLen/2 - noseLen/2, 1.25, 0);
+            cabGroup.add(nose);
+
+            const grilleGeo = new THREE.PlaneGeometry(noseLen, truckWidth * 0.7);
+            const grille = new THREE.Mesh(grilleGeo, new THREE.MeshStandardMaterial({ color: 0x333333 }));
+            grille.rotation.y = -Math.PI/2;
+            grille.position.set(-cabLen/2 - noseLen - 0.01, 1.25, 0);
+            cabGroup.add(grille);
+
+            const bumpGeo = new THREE.BoxGeometry(0.5, 0.8, truckWidth + 0.2);
+            const bumper = new THREE.Mesh(bumpGeo, MAT_BLACK);
+            bumper.position.set(-cabLen/2 - noseLen - 0.25, 0.8, 0);
+            cabGroup.add(bumper);
+
+            const lightGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 16);
+            lightGeo.rotateZ(Math.PI/2);
+            const l1 = new THREE.Mesh(lightGeo, new THREE.MeshStandardMaterial({color: 0xffffaa, emissive: 0xffffaa}));
+            l1.position.set(-cabLen/2 - noseLen, 1.5, truckWidth/2 - 0.8);
+            const l2 = l1.clone();
+            l2.position.set(-cabLen/2 - noseLen, 1.5, -truckWidth/2 + 0.8);
+            cabGroup.add(l1);
+            cabGroup.add(l2);
+
+            cabGroup.position.set(-(truckLength/2 + cabLen/2), 2.5, 0);
+            truckGroup.add(cabGroup);
+
+            // --- EXTERIOR RACKS ---
+            const hitchFrame = new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 3), MAT_METAL_DARK);
+            hitchFrame.position.set(-(truckLength/2 + cabLen + 1), 1.5, 0);
+            truckGroup.add(hitchFrame);
+
+            const rearPlat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, truckWidth), MAT_METAL_DARK);
+            rearPlat.position.set(truckLength/2 + 0.75, 1.5, 0);
+            truckGroup.add(rearPlat);
+
+            scene.add(truckGroup);
+
+            // --- 2. EQUIPMENT BUILD ---
+            items.forEach(item => {
+                let w = pxTo3D(item.width);
+                let d = pxTo3D(item.height);
+                let group = new THREE.Group();
+                let mainMesh;
+
+                if (item.visual.includes('stove')) {
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), MAT_CHROME);
+                    mainMesh.position.y = 1.5;
+                    const knobPanel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, d), MAT_BLACK);
+                    knobPanel.position.set(-w/2 + 0.1, 2.5, 0); 
+                    group.add(knobPanel);
+                    for(let i=-1; i<=1; i+=2) {
+                        for(let j=-1; j<=1; j+=2) {
+                            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 16), MAT_BLACK);
+                            b.position.set(i*w/4, 3.05, j*d/4);
+                            group.add(b);
+                        }
+                    }
+                } else if (item.visual.includes('grill')) {
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), MAT_CHROME);
+                    mainMesh.position.y = 1.5;
+                    const plate = new THREE.Mesh(new THREE.BoxGeometry(w*0.9, 0.1, d*0.9), new THREE.MeshStandardMaterial({color: 0x222222, roughness: 0.9}));
+                    plate.position.set(0, 3.05, 0);
+                    group.add(plate);
+                } else if (item.visual.includes('fryer')) {
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), MAT_CHROME);
+                    mainMesh.position.y = 1.5;
+                    const basket = new THREE.Mesh(new THREE.BoxGeometry(w*0.7, 0.5, d*0.3), new THREE.MeshStandardMaterial({color: 0xaa8800, wireframe: true}));
+                    basket.position.set(0, 3.25, -d/4);
+                    group.add(basket);
+                    const basket2 = basket.clone();
+                    basket2.position.set(0, 3.25, d/4);
+                    group.add(basket2);
+                } else if (item.visual.includes('sink')) {
+                    const height = 3;
+                    const legGeo = new THREE.CylinderGeometry(0.1, 0.1, height, 8);
+                    for(let i of [-1,1]) for(let j of [-1,1]) {
+                        const leg = new THREE.Mesh(legGeo, MAT_CHROME);
+                        leg.position.set(i*(w/2-0.2), height/2, j*(d/2-0.2));
+                        group.add(leg);
+                    }
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), MAT_CHROME);
+                    mainMesh.position.y = 2.5;
+                    const faucet = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 8, 10, Math.PI), MAT_CHROME);
+                    faucet.position.set(-w/2 + 0.5, 3, 0);
+                    group.add(faucet);
+                } else if (item.visual.includes('window')) {
+                    const winH = 3;
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, winH, 0.8), new THREE.MeshStandardMaterial({color: 0x333333}).clone());
+                    // Lowered window
+                    mainMesh.position.y = 4.0; // was 4.5
+
+                    const glass = new THREE.Mesh(new THREE.BoxGeometry(w-0.2, winH-0.2, 0.82), MAT_GLASS_OPAQUE.clone());
+                    glass.position.y = 4.0;
+                    group.add(glass);
+                    const awning = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 2), new THREE.MeshStandardMaterial({color: 0xff0000}).clone());
+                    awning.position.set(0, 4.0 + winH/2, 1);
+                    awning.rotation.x = -Math.PI/6;
+                    group.add(awning);
+                    
+                    applyWallState(mainMesh);
+                    applyWallState(glass);
+                    applyWallState(awning);
+                    wallMeshes.push(mainMesh, glass, awning);
+
+                } else if (item.visual.includes('door')) {
+                    const doorH = 6.0; 
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, doorH, 0.8), new THREE.MeshStandardMaterial({color: 0x999999}).clone());
+                    // Set Y relative to group (which is at floor level)
+                    mainMesh.position.y = doorH/2; 
+                    
+                    if (item.exterior || item.name.toLowerCase().includes('entry') || item.name.toLowerCase().includes('double')) {
+                        const stepH = 2.5; 
+                        const stepGeo = new THREE.BoxGeometry(w, stepH, 2.0); // Wider/deeper step
+                        const step = new THREE.Mesh(stepGeo, new THREE.MeshStandardMaterial({color: 0x666666}));
+                        // Position step below the door
+                        // Door starts at local y=0 (which is truck floor, y=2.5 world).
+                        // Step needs to go from y=0 down to y=-2.5.
+                        // Center of step block height 2.5 is at y = -1.25.
+                        step.position.set(0, -1.25, 0.8); // Slightly forward for entry
+                        group.add(step);
+                    }
+
+                    const glass = new THREE.Mesh(new THREE.BoxGeometry(w*0.6, 2, 0.85), MAT_GLASS_OPAQUE.clone());
+                    glass.position.y = 4;
+                    group.add(glass);
+                    
+                    applyWallState(mainMesh);
+                    applyWallState(glass);
+                    wallMeshes.push(mainMesh, glass);
+
+                } else {
+                    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), MAT_CHROME);
+                    mainMesh.position.y = 1.5;
+                }
+
+                if(mainMesh) group.add(mainMesh);
+
+                const center2DX = 200 + config.lengthPx/2;
+                const center2DY = 150 + config.widthPx/2;
+                const itemCX = item.x + item.width/2;
+                const itemCY = item.y + item.height/2;
+                const dx = pxTo3D(itemCX - center2DX);
+                const dz = pxTo3D(itemCY - center2DY);
+
+                group.position.set(dx, 0, dz);
+                if(!item.exterior) group.position.y += 2.5;
+                
+                if(item.exterior) {
+                    group.position.y = 1.5 + (mainMesh ? mainMesh.geometry.parameters.height/2 : 0);
+                    if(item.visual.includes('utility')) group.position.y = 1.5 + 2; 
+                }
+
+                if(item.visual.includes('hood')) group.position.y = 2.5 + 7 - 1; 
+
+                group.rotation.y = -item.rotation * (Math.PI/180);
+                scene.add(group);
+            });
+        }
+
+        window.addEventListener('render-3d', (e) => {
+            if(!scene) init3D();
+            buildScene(e.detail.items, e.detail.config);
+        });
+
+    </script>
+</body>
+</html>
